@@ -9,23 +9,23 @@ class ExcelFormattingAgent:
     def __init__(self):
         self.gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
         
-    def process_request(self, user_input: str, file_info: Dict[str, Any]) -> Dict[str, Any]:
+    def process_request(self, user_input: str, file_info: Dict[str, Any]) -> str:
         """
-        Process user's natural language request and convert to structured formatting instructions
+        Process user's natural language request and convert to Python code for Excel formatting
         
         Args:
             user_input: User's natural language formatting request
             file_info: Information about the Excel file (sheets, columns, etc.)
             
         Returns:
-            Structured formatting instructions
+            Python code string to execute for formatting
         """
         
         # Prepare context about the file
         context = self._prepare_file_context(file_info)
         
         # Create prompt for the AI
-        prompt = self._create_formatting_prompt(user_input, context)
+        prompt = self._create_code_generation_prompt(user_input, context)
         
         try:
             # Note that the newest Gemini model series is "gemini-2.5-flash" or "gemini-2.5-pro"
@@ -35,18 +35,16 @@ class ExcelFormattingAgent:
                 contents=[
                     {
                         "role": "user",
-                        "parts": [{"text": f"You are an expert Excel formatting assistant. Your job is to convert natural language requests into structured formatting instructions that can be applied to Excel files using OpenPyXL. Always respond with valid JSON.\n\n{prompt}"}]
+                        "parts": [{"text": prompt}]
                     }
                 ],
                 config={
-                    "response_mime_type": "application/json",
                     "temperature": 0.1
                 }
             )
             
-            # Parse the response
-            instructions = json.loads(response.text)
-            return instructions
+            # Return the generated Python code
+            return response.text.strip()
             
         except Exception as e:
             raise Exception(f"Failed to process formatting request: {str(e)}")
@@ -68,72 +66,45 @@ class ExcelFormattingAgent:
         
         return "\n".join(context_parts)
     
-    def _create_formatting_prompt(self, user_input: str, context: str) -> str:
-        """Create the prompt for the AI"""
+    def _create_code_generation_prompt(self, user_input: str, context: str) -> str:
+        """Create the prompt for generating Python code"""
         
         prompt = f"""
-The user wants to apply formatting to an Excel file. Here's the context about the file:
+You are an expert Python developer specializing in Excel automation with OpenPyXL. 
+Generate Python code to fulfill the user's Excel formatting request.
 
+File context:
 {context}
 
 User's request: "{user_input}"
 
-Please convert this request into structured formatting instructions. Return a JSON object with the following structure:
+Generate Python code that will be executed in a context where:
+- 'workbook' variable contains the loaded OpenPyXL workbook
+- 'sheet' variable contains the active worksheet
+- All necessary imports are available (openpyxl.styles, etc.)
 
-{{
-    "action_type": "formatting|formula|conditional_formatting|text_formatting",
-    "target_sheet": "sheet_name (or 'all' for all sheets)",
-    "target_range": "cell_range (e.g., 'A1:C10', 'B:B', 'A1', etc.)",
-    "instructions": {{
-        "font": {{
-            "bold": true/false,
-            "italic": true/false,
-            "size": number,
-            "color": "hex_color_code",
-            "name": "font_name"
-        }},
-        "fill": {{
-            "color": "hex_color_code",
-            "pattern": "solid|gradient"
-        }},
-        "borders": {{
-            "style": "thin|medium|thick",
-            "color": "hex_color_code",
-            "sides": ["top", "bottom", "left", "right", "all"]
-        }},
-        "alignment": {{
-            "horizontal": "left|center|right",
-            "vertical": "top|center|bottom"
-        }},
-        "conditional_formatting": {{
-            "type": "cell_value|formula",
-            "operator": "greater_than|less_than|equal_to|between|contains",
-            "values": ["value1", "value2"],
-            "format": {{
-                "font_color": "hex_color",
-                "fill_color": "hex_color"
-            }}
-        }},
-        "formula": {{
-            "formula_text": "=SUM(A1:A10)",
-            "target_cell": "cell_reference"
-        }},
-        "column_width": {{
-            "auto_fit": true/false,
-            "width": number
-        }}
-    }},
-    "description": "Human-readable description of what will be applied"
-}}
+Requirements:
+1. Write clean, efficient Python code
+2. Handle errors gracefully
+3. Use OpenPyXL syntax for formatting
+4. Include comments explaining major steps
+5. Return a success message as the last line using: return "Description of what was applied"
 
-Guidelines:
-- If the user mentions colors by name (red, blue, etc.), convert to hex codes
-- For conditional formatting, determine the appropriate operator based on the request
-- If no specific sheet is mentioned, assume the first/active sheet
-- If no specific range is mentioned, try to infer from the context
-- Use common Excel color codes: red=#FF0000, blue=#0000FF, yellow=#FFFF00, green=#00FF00
-- For "highlight" requests, use fill color
-- For column references like "column B", use range format "B:B"
+Available OpenPyXL imports you can use:
+- from openpyxl.styles import Font, Fill, PatternFill, Border, Side, Alignment
+- from openpyxl.formatting.rule import CellIsRule, FormulaRule
+- from openpyxl.utils import get_column_letter
+
+Common patterns:
+- For cell formatting: sheet['A1'].font = Font(bold=True, color='FF0000')
+- For conditional formatting: sheet.conditional_formatting.add('A1:A10', rule)
+- For formulas: sheet['A1'] = '=SUM(B1:B10)'
+- For column width: sheet.column_dimensions['A'].width = 20
+
+Color mappings:
+red='FF0000', blue='0000FF', yellow='FFFF00', green='00FF00', orange='FFA500'
+
+Generate only the Python code, no explanations before or after:
 """
         
         return prompt

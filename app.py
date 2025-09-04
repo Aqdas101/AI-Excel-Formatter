@@ -164,14 +164,14 @@ def process_formatting_request(user_input):
     # Get current file info for context
     file_info = st.session_state.excel_formatter.get_file_info()
     
-    # Use LangChain agent to understand the request
-    formatting_instructions = st.session_state.langchain_agent.process_request(
+    # Use LangChain agent to generate Python code
+    python_code = st.session_state.langchain_agent.process_request(
         user_input, file_info
     )
     
-    # Apply formatting using Excel formatter
+    # Apply formatting using generated Python code
     success, message = st.session_state.excel_formatter.apply_formatting(
-        formatting_instructions
+        python_code
     )
     
     if success:
