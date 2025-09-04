@@ -253,6 +253,9 @@ class ExcelFormatter:
         font = Font(color=font_color)
         
         try:
+            # Convert target range to proper format for conditional formatting
+            formatted_range = self._normalize_range_for_conditional_formatting(sheet, target_range)
+            
             if format_type == 'cell_value' and values:
                 # Map operators
                 operator_map = {
@@ -280,13 +283,35 @@ class ExcelFormatter:
                         font=font
                     )
                 
-                sheet.conditional_formatting.add(target_range, rule)
+                sheet.conditional_formatting.add(formatted_range, rule)
                 return True, "Conditional formatting applied successfully"
             
         except Exception as e:
             return False, f"Error applying conditional formatting: {str(e)}"
         
         return False, "Invalid conditional formatting parameters"
+    
+    def _normalize_range_for_conditional_formatting(self, sheet, range_str: str) -> str:
+        """Normalize range string for conditional formatting"""
+        try:
+            # Handle full column reference (e.g., "B:B")
+            if ':' in range_str and range_str.count(':') == 1:
+                start, end = range_str.split(':')
+                if start.isalpha() and end.isalpha() and start == end:
+                    # Full column reference - convert to proper range
+                    col_letter = start
+                    return f"{col_letter}1:{col_letter}{sheet.max_row}"
+            
+            # If it's already a proper range, return as is
+            if ':' in range_str:
+                return range_str
+            
+            # Single cell - make it a single cell range
+            return range_str
+            
+        except Exception:
+            # Fallback to A1
+            return "A1"
     
     def _apply_formula(self, sheet, instructions: Dict[str, Any]) -> Tuple[bool, str]:
         """Apply formula to cells"""

@@ -65,7 +65,7 @@ def show_upload_interface():
                 # Read Excel file for preview
                 df = pd.read_excel(uploaded_file, nrows=10)
                 st.subheader("📋 File Preview (First 10 rows)")
-                st.dataframe(df, use_container_width=True)
+                st.dataframe(df, width='stretch')
                 
                 # Get sheet names
                 excel_file = pd.ExcelFile(uploaded_file)
