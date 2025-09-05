@@ -53,7 +53,7 @@ class ExcelFormattingAgent:
                     }
                 ],
                 config={
-                    "temperature": 0.1
+                    "temperature": 0.4
                 }
             )
             
@@ -130,7 +130,8 @@ Common patterns:
 Color mappings:
 red='FF0000', blue='0000FF', yellow='FFFF00', green='00FF00', orange='FFA500'
 
-Generate only the Python code, no explanations before or after:
+IMPORTANT: Generate ONLY Python code without any markdown formatting, explanations, or code block markers (```). 
+Start directly with Python code and end with a return statement:
 """
         
         return prompt

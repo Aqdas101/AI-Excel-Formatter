@@ -126,15 +126,30 @@ class ExcelFormatter:
         """Clean and prepare the generated code for execution"""
         lines = code.split('\n')
         cleaned_lines = []
+        in_code_block = False
         
         for line in lines:
-            line = line.strip()
-            # Skip empty lines and markdown code blocks
-            if not line or line.startswith('```'):
+            # Check for markdown code block markers
+            if line.strip().startswith('```'):
+                in_code_block = not in_code_block
                 continue
-            cleaned_lines.append(line)
+            
+            # Skip empty lines when not in a code block
+            if not line.strip() and not in_code_block:
+                continue
+                
+            # When in a code block or found actual code, preserve the line
+            if in_code_block or line.strip():
+                cleaned_lines.append(line)
         
-        return '\n'.join(cleaned_lines)
+        # Join the lines and ensure proper indentation
+        cleaned_code = '\n'.join(cleaned_lines)
+        
+        # Remove any leading/trailing whitespace
+        cleaned_code = cleaned_code.strip()
+        
+        logger.debug(f"Cleaned code:\n{cleaned_code}")
+        return cleaned_code
     
     def _apply_to_sheet(self, sheet, target_range: str, instructions: Dict[str, Any], action_type: str) -> Tuple[bool, str]:
         """Apply formatting to a specific sheet"""
