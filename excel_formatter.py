@@ -100,20 +100,20 @@ class ExcelFormatter:
             # Clean the code to extract only Python code
             cleaned_code = self._clean_generated_code(python_code)
             
-            # Execute the generated Python code
-            logger.info("Executing generated Python code")
-            exec(cleaned_code, exec_globals, exec_locals)
-            
-            # Get the return value (success message)
+            # Check if code contains return statement and handle accordingly
             if 'return' in cleaned_code:
                 # If there's a return statement, we need to wrap in a function
                 logger.debug("Code contains return statement, wrapping in function")
                 func_code = f"def apply_formatting():\n" + "\n".join(f"    {line}" for line in cleaned_code.split('\n'))
+                logger.info("Executing generated Python code wrapped in function")
                 exec(func_code, exec_globals, exec_locals)
                 result = exec_locals['apply_formatting']()
                 logger.info(f"Code execution completed successfully: {result}")
                 return True, result
             else:
+                # Execute directly if no return statement
+                logger.info("Executing generated Python code directly")
+                exec(cleaned_code, exec_globals, exec_locals)
                 logger.info("Code execution completed successfully (no return statement)")
                 return True, "Formatting applied successfully using generated Python code"
             
