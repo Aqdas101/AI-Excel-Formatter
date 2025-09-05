@@ -78,6 +78,25 @@ class ExcelFormatter:
         logger.debug(f"Code to execute (first 100 chars): {python_code[:100]}...")
         
         try:
+            # Helper function for converting values to numbers
+            def convert_to_number(cell):
+                """Convert cell value to number if possible"""
+                if cell.value is None or cell.value == '':
+                    return
+                try:
+                    # Try to convert to float
+                    if isinstance(cell.value, (int, float)):
+                        return  # Already a number
+                    cell.value = float(str(cell.value).replace(',', ''))
+                except (ValueError, TypeError):
+                    pass  # Keep original value if conversion fails
+            
+            def convert_column_to_numbers(sheet, column_letter, start_row=1):
+                """Convert entire column to numbers"""
+                for row in range(start_row, sheet.max_row + 1):
+                    cell = sheet[f"{column_letter}{row}"]
+                    convert_to_number(cell)
+            
             # Set up the execution environment
             exec_globals = {
                 'workbook': self.workbook,
@@ -92,7 +111,9 @@ class ExcelFormatter:
                 'FormulaRule': FormulaRule,
                 'get_column_letter': get_column_letter,
                 'coordinate_from_string': coordinate_from_string,
-                'column_index_from_string': column_index_from_string
+                'column_index_from_string': column_index_from_string,
+                'convert_to_number': convert_to_number,
+                'convert_column_to_numbers': convert_column_to_numbers
             }
             
             exec_locals = {}

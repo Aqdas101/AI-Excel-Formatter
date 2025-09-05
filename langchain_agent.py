@@ -127,6 +127,13 @@ Common patterns:
 - For formulas: sheet['A1'] = '=SUM(B1:B10)'
 - For column width: sheet.column_dimensions['A'].width = 20
 
+IMPORTANT for formulas and calculations:
+When working with formulas (SUM, AVERAGE, etc.), ALWAYS ensure numeric columns contain proper numeric values:
+- Use convert_column_to_numbers(sheet, 'A', start_row=2) to convert entire column A to numbers
+- Use convert_to_number(sheet['A1']) to convert individual cells
+- ALWAYS convert columns to numbers BEFORE adding formulas
+- Example: convert_column_to_numbers(sheet, 'C', start_row=2); sheet['C10'] = '=SUM(C2:C9)'
+
 Color mappings:
 red='FF0000', blue='0000FF', yellow='FFFF00', green='00FF00', orange='FFA500'
 
