@@ -7,26 +7,35 @@ from openpyxl.utils import get_column_letter
 from openpyxl.utils.cell import coordinate_from_string, column_index_from_string
 from typing import Dict, Any, Tuple, List
 import re
+from logger_config import get_logger
+
+logger = get_logger(__name__)
 
 class ExcelFormatter:
     """Handles Excel file formatting operations using OpenPyXL"""
     
     def __init__(self, uploaded_file):
+        logger.info(f"Initializing ExcelFormatter for file: {uploaded_file.name}")
         self.original_file = uploaded_file
         self.workbook = None
         self.load_workbook()
+        logger.info("ExcelFormatter initialization completed")
     
     def load_workbook(self):
         """Load the Excel workbook from uploaded file"""
+        logger.info("Loading workbook from uploaded file")
         try:
             # Reset file pointer
             self.original_file.seek(0)
             self.workbook = load_workbook(self.original_file, data_only=False)
+            logger.info(f"Workbook loaded successfully with {len(self.workbook.sheetnames)} sheets")
         except Exception as e:
+            logger.error(f"Failed to load workbook: {str(e)}")
             raise Exception(f"Failed to load workbook: {str(e)}")
     
     def get_file_info(self) -> Dict[str, Any]:
         """Get information about the Excel file structure"""
+        logger.info("Extracting file structure information")
         info = {
             'sheet_names': self.workbook.sheetnames,
             'columns': {},
@@ -52,6 +61,7 @@ class ExcelFormatter:
             else:
                 info['dimensions'][sheet_name] = "A1:A1"
         
+        logger.info(f"File info extracted: {len(info['sheet_names'])} sheets, {len(info['columns'])} column sets")
         return info
     
     def apply_formatting(self, python_code: str) -> Tuple[bool, str]:
@@ -64,6 +74,9 @@ class ExcelFormatter:
         Returns:
             Tuple of (success: bool, message: str)
         """
+        logger.info("Starting to apply formatting using generated Python code")
+        logger.debug(f"Code to execute (first 100 chars): {python_code[:100]}...")
+        
         try:
             # Set up the execution environment
             exec_globals = {
@@ -88,19 +101,25 @@ class ExcelFormatter:
             cleaned_code = self._clean_generated_code(python_code)
             
             # Execute the generated Python code
+            logger.info("Executing generated Python code")
             exec(cleaned_code, exec_globals, exec_locals)
             
             # Get the return value (success message)
             if 'return' in cleaned_code:
                 # If there's a return statement, we need to wrap in a function
+                logger.debug("Code contains return statement, wrapping in function")
                 func_code = f"def apply_formatting():\n" + "\n".join(f"    {line}" for line in cleaned_code.split('\n'))
                 exec(func_code, exec_globals, exec_locals)
                 result = exec_locals['apply_formatting']()
+                logger.info(f"Code execution completed successfully: {result}")
                 return True, result
             else:
+                logger.info("Code execution completed successfully (no return statement)")
                 return True, "Formatting applied successfully using generated Python code"
             
         except Exception as e:
+            logger.error(f"Error executing formatting code: {str(e)}")
+            logger.error(f"Failed code (first 200 chars): {python_code[:200]}...")
             return False, f"Error executing formatting code: {str(e)}"
     
     def _clean_generated_code(self, code: str) -> str:
@@ -358,7 +377,14 @@ class ExcelFormatter:
     
     def get_formatted_file(self) -> bytes:
         """Get the formatted Excel file as bytes"""
-        output = io.BytesIO()
-        self.workbook.save(output)
-        output.seek(0)
-        return output.getvalue()
+        logger.info("Generating formatted file for download")
+        try:
+            output = io.BytesIO()
+            self.workbook.save(output)
+            output.seek(0)
+            file_size = len(output.getvalue())
+            logger.info(f"Formatted file generated successfully, size: {file_size} bytes")
+            return output.getvalue()
+        except Exception as e:
+            logger.error(f"Error generating formatted file: {str(e)}")
+            raise

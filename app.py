@@ -7,6 +7,11 @@ import tempfile
 from excel_formatter import ExcelFormatter
 from langchain_agent import ExcelFormattingAgent
 from utils import validate_excel_file, create_download_link
+from logger_config import setup_logger, get_logger
+
+# Initialize logging
+setup_logger()
+logger = get_logger(__name__)
 
 # Configure page
 st.set_page_config(
@@ -28,14 +33,18 @@ if 'file_processed' not in st.session_state:
     st.session_state.file_processed = False
 
 def main():
+    logger.info("Starting Excel AI Formatter application")
     st.title("📊 Excel AI Formatter")
     st.markdown("Upload an Excel file and use natural language to apply formatting, formulas, and more!")
     
     # Check for Gemini API key
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
+        logger.error("Gemini API key not found in environment variables")
         st.error("⚠️ Gemini API key not found. Please set the GEMINI_API_KEY environment variable.")
         st.stop()
+    
+    logger.info("Gemini API key found, proceeding with application")
     
     # File upload section
     if not st.session_state.file_processed:
@@ -53,8 +62,10 @@ def show_upload_interface():
     )
     
     if uploaded_file is not None:
+        logger.info(f"File uploaded: {uploaded_file.name}")
         # Validate file
         if validate_excel_file(uploaded_file):
+            logger.info(f"File validation successful: {uploaded_file.name}")
             st.success(f"✅ File '{uploaded_file.name}' uploaded successfully!")
             
             # Save uploaded file to session state
@@ -75,18 +86,28 @@ def show_upload_interface():
                 # Initialize formatter and agent
                 if st.button("🚀 Start Formatting", type="primary"):
                     with st.spinner("Initializing AI formatter..."):
-                        # Initialize Excel formatter
-                        st.session_state.excel_formatter = ExcelFormatter(uploaded_file)
-                        
-                        # Initialize LangChain agent
-                        st.session_state.langchain_agent = ExcelFormattingAgent()
-                        
-                        st.session_state.file_processed = True
-                        st.rerun()
+                        logger.info("Initializing Excel formatter and AI agent")
+                        try:
+                            # Initialize Excel formatter
+                            st.session_state.excel_formatter = ExcelFormatter(uploaded_file)
+                            logger.info("Excel formatter initialized successfully")
+                            
+                            # Initialize LangChain agent
+                            st.session_state.langchain_agent = ExcelFormattingAgent()
+                            logger.info("AI agent initialized successfully")
+                            
+                            st.session_state.file_processed = True
+                            logger.info("Setup completed, switching to chat interface")
+                            st.rerun()
+                        except Exception as e:
+                            logger.error(f"Error during initialization: {str(e)}")
+                            st.error(f"Error initializing: {str(e)}")
                         
             except Exception as e:
+                logger.error(f"Error reading file {uploaded_file.name}: {str(e)}")
                 st.error(f"❌ Error reading file: {str(e)}")
         else:
+            logger.warning(f"Invalid file uploaded: {uploaded_file.name}")
             st.error("❌ Invalid Excel file. Please upload a valid .xlsx or .xls file.")
 
 def show_chat_interface():
@@ -127,6 +148,7 @@ def show_chat_interface():
     user_input = st.chat_input("Describe what formatting you want to apply...")
     
     if user_input:
+        logger.info(f"User request received: {user_input}")
         # Add user message to chat history
         st.session_state.chat_history.append({"role": "user", "content": user_input})
         
@@ -134,9 +156,11 @@ def show_chat_interface():
         with st.spinner("AI is processing your request..."):
             try:
                 response = process_formatting_request(user_input)
+                logger.info("Request processed successfully")
                 st.session_state.chat_history.append(response)
                 st.rerun()
             except Exception as e:
+                logger.error(f"Error processing user request '{user_input}': {str(e)}")
                 error_response = {
                     "role": "assistant",
                     "content": f"❌ Error processing request: {str(e)}"
@@ -161,18 +185,32 @@ def show_chat_interface():
 def process_formatting_request(user_input):
     """Process user's formatting request using LangChain and apply to Excel"""
     
-    # Get current file info for context
-    file_info = st.session_state.excel_formatter.get_file_info()
+    logger.info(f"Processing formatting request: {user_input}")
     
-    # Use LangChain agent to generate Python code
-    python_code = st.session_state.langchain_agent.process_request(
-        user_input, file_info
-    )
-    
-    # Apply formatting using generated Python code
-    success, message = st.session_state.excel_formatter.apply_formatting(
-        python_code
-    )
+    try:
+        # Get current file info for context
+        file_info = st.session_state.excel_formatter.get_file_info()
+        logger.info(f"Retrieved file info: {len(file_info.get('sheet_names', []))} sheets found")
+        
+        # Use LangChain agent to generate Python code
+        python_code = st.session_state.langchain_agent.process_request(
+            user_input, file_info
+        )
+        logger.info("Python code generated successfully by AI agent")
+        
+        # Apply formatting using generated Python code
+        success, message = st.session_state.excel_formatter.apply_formatting(
+            python_code
+        )
+        
+        if success:
+            logger.info(f"Formatting applied successfully: {message}")
+        else:
+            logger.error(f"Formatting failed: {message}")
+            
+    except Exception as e:
+        logger.error(f"Error in process_formatting_request: {str(e)}")
+        raise
     
     if success:
         # Get the formatted file data
@@ -193,11 +231,13 @@ def process_formatting_request(user_input):
 
 def reset_session():
     """Reset session state for new file upload"""
+    logger.info("Resetting session state for new file upload")
     st.session_state.uploaded_file = None
     st.session_state.chat_history = []
     st.session_state.excel_formatter = None
     st.session_state.langchain_agent = None
     st.session_state.file_processed = False
+    logger.info("Session state reset completed")
 
 if __name__ == "__main__":
     main()
