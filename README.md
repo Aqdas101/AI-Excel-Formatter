@@ -2,6 +2,16 @@
 
 Format your Excel files using simple, everyday language - no technical skills required!
 
+![Excel AI Formatter Demo](screenshots/demo.png)
+
+## 🎯 Key Features
+
+- 🤖 **AI-Powered**: Uses Google Gemini AI to understand natural language
+- 📊 **Excel Support**: Works with .xlsx, .xls, and .xlsm files
+- 💬 **Chat Interface**: Simple conversation-style formatting
+- 🎨 **Rich Formatting**: Colors, fonts, borders, formulas, and more
+- 🔒 **Secure**: Files processed locally, not stored permanently
+
 ## 🚀 Getting Started
 
 ### First Time Setup
@@ -23,12 +33,22 @@ Tell the AI what you want in plain English, and it formats your Excel file autom
 - "Add borders around the data"
 - "Center all text in column B"
 
-## Using the App
+## 📱 Using the App
+
+### Step 1: Upload Your File
+![File Upload](screenshots/upload.png)
 
 1. **Upload** your Excel file (.xlsx or .xls)
 2. **Click** "Start Formatting" 
+
+### Step 2: Chat with AI
+![Chat Interface](screenshots/chat.png)
+
 3. **Type** your request in plain English
 4. **Download** your formatted file
+
+### Step 3: Get Results
+![Download Results](screenshots/download.png)
 
 ## Tips
 
