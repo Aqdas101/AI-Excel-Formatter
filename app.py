@@ -8,10 +8,20 @@ from excel_formatter import ExcelFormatter
 from langchain_agent import ExcelFormattingAgent
 from utils import validate_excel_file, create_download_link
 from logger_config import setup_logger, get_logger
+import asyncio   # 👈 add this
+
+os.environ["GEMINI_API_KEY"] = "AIzaSyBukjYJOx-YB1JXj3HIYSxPYDSAo1zytk4"
+
+try:
+    asyncio.get_running_loop()
+except RuntimeError:
+    asyncio.set_event_loop(asyncio.new_event_loop())
 
 # Initialize logging
 setup_logger()
 logger = get_logger(__name__)
+
+# API key should be set via environment variable or Streamlit secrets
 
 # Configure page
 st.set_page_config(
@@ -23,6 +33,8 @@ st.set_page_config(
 # Initialize session state
 if 'uploaded_file' not in st.session_state:
     st.session_state.uploaded_file = None
+if 'qc_file' not in st.session_state:
+    st.session_state.qc_file = None
 if 'chat_history' not in st.session_state:
     st.session_state.chat_history = []
 if 'excel_formatter' not in st.session_state:
@@ -32,17 +44,93 @@ if 'langchain_agent' not in st.session_state:
 if 'file_processed' not in st.session_state:
     st.session_state.file_processed = False
 
+def show_sidebar():
+    """Display sidebar with Quality Control file uploader"""
+    with st.sidebar:
+        st.header("Upload Quality Control File")
+        st.markdown("Upload a Quality Control file for validation and comparison.")
+        
+        qc_file = st.file_uploader(
+            "Upload Quality Control File",
+            type=['xlsx', 'xls', 'csv', 'xlsm'],
+            help="Upload a Quality Control file (.xlsx, .xls, .csv) to validate your main Excel file",
+            key="qc_uploader"
+        )
+        
+        if qc_file is not None:
+            if qc_file != st.session_state.qc_file:
+                st.session_state.qc_file = qc_file
+                logger.info(f"Quality Control file uploaded: {qc_file.name}")
+                st.success(f"✅ QC file '{qc_file.name}' uploaded!")
+                
+                # Show QC file preview
+                try:
+                    if qc_file.name.endswith('.csv'):
+                        qc_df = pd.read_csv(qc_file)
+                    else:
+                        qc_df = pd.read_excel(qc_file, sheet_name="Formatting Standards")
+                        qc_df = qc_df.iloc[:, 1:]
+                    
+                    st.subheader("📋 QC File Preview")
+                    st.dataframe(qc_df, use_container_width=True)
+                    
+                except Exception as e:
+                    logger.error(f"Error reading QC file {qc_file.name}: {str(e)}")
+                    st.error(f"❌ Error reading QC file: {str(e)}")
+        
+        # QC File Actions
+        if st.session_state.qc_file is not None:
+            st.markdown("---")
+            st.subheader("🎯 QC Actions")
+            
+            if st.button("🔍 Compare with Main File", use_container_width=True):
+                if st.session_state.uploaded_file is not None:
+                    st.info("Comparison feature coming soon!")
+                else:
+                    st.warning("Please upload a main Excel file first.")
+            
+            if st.button("📊 Validate Data Quality", use_container_width=True):
+                st.info("Data validation feature coming soon!")
+            
+            if st.button("🗑️ Remove QC File", use_container_width=True):
+                st.session_state.qc_file = None
+                st.rerun()
+        
+        # App Info
+        
+        
+        # if st.session_state.uploaded_file:
+        #     st.info(f"📁 Main File: {st.session_state.uploaded_file.name}")
+        if st.session_state.qc_file:
+            st.info(f"🔧 QC File: {st.session_state.qc_file.name}")
+
 def main():
     logger.info("Starting Excel AI Formatter application")
+    
+    # Show sidebar
+    show_sidebar()
+    
+    # Main content area
     st.title("📊 Excel AI Formatter")
     st.markdown("Upload an Excel file and use natural language to apply formatting, formulas, and more!")
     
     # Check for Gemini API key
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = None
+    try:
+        # Try to get from Streamlit secrets first (for deployment)
+        api_key = st.secrets.get("GEMINI_API_KEY")
+    except:
+        # Fall back to environment variable (for local development)
+        api_key = os.getenv("GEMINI_API_KEY")
+    
     if not api_key:
-        logger.error("Gemini API key not found in environment variables")
-        st.error("⚠️ Gemini API key not found. Please set the GEMINI_API_KEY environment variable.")
+        logger.error("Gemini API key not found in secrets or environment variables")
+        st.error("⚠️ Gemini API key not found. Please set the GEMINI_API_KEY in Streamlit secrets or environment variable.")
+        st.info("For deployment, add GEMINI_API_KEY to your deployment platform's environment variables.")
         st.stop()
+    
+    # Set the API key in environment for the libraries to use
+    os.environ["GEMINI_API_KEY"] = api_key
     
     logger.info("Gemini API key found, proceeding with application")
     
@@ -233,6 +321,7 @@ def reset_session():
     """Reset session state for new file upload"""
     logger.info("Resetting session state for new file upload")
     st.session_state.uploaded_file = None
+    st.session_state.qc_file = None
     st.session_state.chat_history = []
     st.session_state.excel_formatter = None
     st.session_state.langchain_agent = None
